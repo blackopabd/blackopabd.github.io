@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en" class="loading">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Walk through a small 3D world with blackopabd and see the websites he has built." />
+    <meta name="theme-color" content="#3a4f8f" />
+    <title>blackopabd</title>
+
+    <!-- The loading screen is written straight into the page, so it shows
+         before any of the site's own files have arrived. -->
+    <style>
+      html.loading { overflow: hidden; }
+      body { margin: 0; }
+      #loader {
+        position: fixed; inset: 0; z-index: 10;
+        display: grid; place-content: center; justify-items: center;
+        background: linear-gradient(#3a4f8f, #f4a27c 70%);
+        color: #15141b;
+        font: 700 1.0625rem/1.4 'Familjen Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+        text-align: center;
+        transition: opacity 0.35s, visibility 0.35s;
+      }
+      html:not(.loading) #loader { opacity: 0; visibility: hidden; }
+      #loader .track { position: relative; width: min(24rem, 72vw); height: 6rem; }
+      #loader .line, #loader .fill { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; border-radius: 5px; background: rgb(21 20 27 / 0.3); }
+      #loader .fill { background: #15141b; transform-origin: left; transform: scaleX(var(--at, 0)); }
+      #loader svg { position: absolute; bottom: 4px; left: calc(var(--at, 0) * 100%); width: 4.5rem; margin-left: -2.4rem; overflow: visible; }
+      #loader .limb { fill: none; stroke: #15141b; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+      #loader .swing { transform-box: view-box; animation: run 0.5s linear infinite alternate; animation-timing-function: ease-in-out; }
+      #loader .leg { transform-origin: 40px 62px; --a: 38deg; }
+      #loader .arm { transform-origin: 42px 40px; --a: 44deg; }
+      #loader .other { animation-delay: -0.5s; }
+      #loader .bob { animation: bob 0.25s ease-in-out infinite alternate; }
+      #loader .tail { transform-box: view-box; transform-origin: 30px 15px; animation: flap 0.22s ease-in-out infinite alternate; }
+      @keyframes run { from { transform: rotate(var(--a)); } to { transform: rotate(calc(var(--a) * -1)); } }
+      @keyframes bob { to { transform: translateY(-3px); } }
+      @keyframes flap { from { transform: rotate(-9deg); } to { transform: rotate(10deg); } }
+      #loader p { text-wrap: balance; max-width: 22rem; min-height: 1.4em; margin: 1.1rem 1.5rem 0; }
+      #loader button {
+        min-height: 2.75rem; margin-top: 1rem; padding: 0 1.2rem; border: 0; border-radius: 99px;
+        background: #15141b; color: #fff; font: inherit; cursor: pointer;
+      }
+      #loader button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      #loader [hidden] { display: none; }
+      @media (prefers-reduced-motion: reduce) {
+        #loader * { animation: none !important; }
+        #loader { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loader">
+      <div class="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100">
+        <span class="line"></span>
+        <span class="fill"></span>
+        <svg viewBox="0 0 80 100" aria-hidden="true">
+          <g class="bob">
+            <path class="limb swing arm other" d="M42 40 L34 51 L44 57" />
+            <path class="limb swing leg other" d="M40 62 L45 78 L37 95" />
+            <path class="limb" d="M45 30 L40 62" />
+            <path class="limb swing leg" d="M40 62 L45 78 L37 95" />
+            <path class="limb swing arm" d="M42 40 L34 51 L44 57" />
+            <path class="tail" d="M32 13 L10 8 L14 14 L6 19 L32 18 Z" fill="#f0442e" />
+            <circle cx="47" cy="18" r="15" fill="#15141b" />
+            <path d="M33.200 12 H60.800 A15 15 0 0 1 62 17.500 H32 A15 15 0 0 1 33.200 12 Z" fill="#f0442e" />
+            <ellipse cx="51" cy="22.500" rx="1.800" ry="3.200" fill="#fff" />
+            <ellipse cx="58" cy="22.500" rx="1.600" ry="3.200" fill="#fff" />
+          </g>
+        </svg>
+      </div>
+      <p role="status">I'm on my way</p>
+      <button type="button" hidden></button>
+    </div>
+    <script>
+      // Runs the loading screen. The site calls loader.to(), loader.done() and so on.
+      window.loader = (() => {
+        const page = document.documentElement
+        const box = document.getElementById('loader')
+        const track = box.querySelector('.track')
+        const text = box.querySelector('p')
+        const button = box.querySelector('button')
+        let at = 0
+        let goal = 0.3
+        let timer = 0
+        let slow = 0
+        let skip = null
+
+        const offer = (message, label, action) => {
+          text.textContent = message
+          button.textContent = label
+          button.onclick = action
+          button.hidden = false
+        }
+        const reload = () => location.reload()
+        const tick = () => {
+          // Ease towards the next stage, slower and slower, so it never looks frozen.
+          at += (goal - at) * 0.07
+          box.style.setProperty('--at', at.toFixed(4))
+          track.setAttribute('aria-valuenow', Math.round(at * 100))
+        }
+        const run = () => {
+          clearInterval(timer)
+          clearTimeout(slow)
+          timer = setInterval(tick, 50)
+          slow = setTimeout(() => {
+            if (skip) offer('This is taking a while. There is a lighter version too.', 'Open the simple version', skip)
+            else offer('Your connection looks slow, but I am still coming.', 'Try again', reload)
+          }, 7000)
+        }
+        const api = {
+          /** Move on to the next stage, from 0 to 1. */
+          to(value) {
+            goal = Math.max(goal, value)
+          },
+          /** Lets people leave for the simple version if this takes long. */
+          onSkip(action) {
+            skip = action
+          },
+          show() {
+            at = 0
+            goal = 0.5
+            text.textContent = "I'm on my way"
+            button.hidden = true
+            page.classList.add('loading')
+            run()
+          },
+          done() {
+            at = goal = 1
+            tick()
+            clearInterval(timer)
+            clearTimeout(slow)
+            page.classList.remove('loading')
+          },
+          fail() {
+            clearInterval(timer)
+            clearTimeout(slow)
+            offer("I couldn't get here. Check your connection and try again.", 'Try again', reload)
+          },
+        }
+        // A file that never arrives
+        addEventListener('error', (e) => e.target.tagName === 'SCRIPT' && api.fail(), true)
+        run()
+        return api
+      })()
+    </script>
+    <noscript>
+      <style>#loader { display: none; }</style>
+      <p style="padding: 2rem; font: 1.1rem/1.5 system-ui">This site needs JavaScript. Turn it on in your browser, then reload the page.</p>
+    </noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
